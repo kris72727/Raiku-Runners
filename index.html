@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Raiku Runner 🏃‍♂️</title>
+<style>
+:root {
+  --bg:#000;
+  --accent:#b4ff00;
+  --text:#e6eef8;
+}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:Inter,sans-serif;
+  margin:0;
+  text-align:center;
+}
+header{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:10px 20px;
+  border-bottom:1px solid #111;
+  background:#0b0f18;
+}
+header img{
+  height:45px;
+}
+button{
+  background:var(--accent);
+  color:#000;
+  border:none;
+  padding:7px 14px;
+  border-radius:8px;
+  font-weight:600;
+  cursor:pointer;
+}
+canvas{
+  display:block;
+  margin:15px auto;
+  background:linear-gradient(180deg,#050a10,#0b0f18);
+  border-radius:12px;
+  box-shadow:0 0 20px rgba(180,255,0,0.2);
+}
+.hud{
+  font-size:18px;
+  font-weight:600;
+}
+.controls{
+  display:flex;
+  justify-content:center;
+  gap:30px;
+  margin-top:10px;
+}
+.touch{
+  width:60px;
+  height:60px;
+  border:2px solid rgba(255,255,255,0.1);
+  border-radius:10px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:26px;
+  color:var(--accent);
+  user-select:none;
+}
+.touch:active{
+  background:rgba(180,255,0,0.3);
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <img src="https://i.imgur.com/zxX3wPL.png" alt="Raiku Logo"> <!-- working logo -->
+  </div>
+  <div>
+    <button id="start">Start</button>
+    <button id="pause">Pause</button>
+    <button id="share">Share</button>
+  </div>
+</header>
+
+<canvas id="game" width="900" height="400"></canvas>
+<div class="hud">
+  Score: <span id="score">0</span> | Lives: <span id="lives">3</span>
+</div>
+<div class="controls">
+  <div class="touch" id="left">◀</div>
+  <div class="touch" id="jump">▲</div>
+  <div class="touch" id="right">▶</div>
+</div>
+
+<script>
+const c=document.getElementById("game");
+const ctx=c.getContext("2d");
+const ground=c.height-80;
+let player,coins,obstacles,score,lives,speed;
+let running=false,paused=false;
+const logo=new Image();
+logo.src="https://i.imgur.com/zxX3wPL.png"; // raiku logo
+let keys={};
+
+function reset(){
+  player={x:100,y:ground-60,w:60,h:60,vy:0,onGround:true};
+  coins=[];obstacles=[];
+  score=0;lives=3;speed=5;
+  updateHUD();
+}
+function updateHUD(){
+  document.getElementById("score").textContent=score;
+  document.getElementById("lives").textContent=lives;
+}
+function rectRect(a,b){
+  return !(a.x+a.w<b.x||a.x>b.x+b.w||a.y+a.h<b.y||a.y>b.y+b.h);
+}
+function spawn(){
+  if(Math.random()<0.6){
+    coins.push({x:c.width,y:ground-100-Math.random()*150,r:10});
+  }else{
+    obstacles.push({x:c.width,y:ground-40,w:40,h:40});
+  }
+}
+function update(){
+  if(!running||paused)return;
+  player.vy+=0.8;
+  player.y+=player.vy;
+  if(player.y+player.h>ground){
+    player.y=ground-player.h;
+    player.vy=0;
+    player.onGround=true;
+  }
+  // move player horizontally
+  if(keys["ArrowLeft"]) player.x=Math.max(0,player.x-6);
+  if(keys["ArrowRight"]) player.x=Math.min(c.width-player.w,player.x+6);
+  coins.forEach(o=>o.x-=speed);
+  obstacles.forEach(o=>o.x-=speed);
+  coins=coins.filter(o=>o.x>-50);
+  obstacles=obstacles.filter(o=>o.x>-50);
+  // collect coins
+  coins.forEach((o,i)=>{
+    if(Math.abs(player.x+player.w/2-o.x)<25 && Math.abs(player.y+player.h/2-o.y)<25){
+      coins.splice(i,1);
+      score+=10;updateHUD();
+    }
+  });
+  // hit obstacle
+  obstacles.forEach((o,i)=>{
+    if(rectRect(player,o)){
+      obstacles.splice(i,1);
+      lives--;updateHUD();
+      if(lives<=0){
+        running=false;
+        alert("Game Over! Your Score: "+score);
+      }
+    }
+  });
+  // spawn
+  if(Math.random()<0.02)spawn();
+}
+function draw(){
+  ctx.clearRect(0,0,c.width,c.height);
+  ctx.fillStyle="#072005";
+  ctx.fillRect(0,ground,c.width,c.height-ground);
+  ctx.drawImage(logo,player.x,player.y,player.w,player.h);
+  ctx.fillStyle="gold";
+  coins.forEach(o=>{
+    ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,Math.PI*2);ctx.fill();
+  });
+  ctx.fillStyle="#ff4040";
+  obstacles.forEach(o=>{
+    ctx.fillRect(o.x,o.y,o.w,o.h);
+  });
+}
+function loop(){
+  if(running&&!paused){
+    update();
+    draw();
+  }
+  requestAnimationFrame(loop);
+}
+
+// controls
+document.addEventListener("keydown",e=>{
+  keys[e.key]=true;
+  if((e.key==="ArrowUp"||e.key===" ")&&player.onGround){
+    player.vy=-16;player.onGround=false;
+  }
+});
+document.addEventListener("keyup",e=>keys[e.key]=false);
+document.getElementById("start").onclick=()=>{
+  reset();
+  running=true;paused=false;
+};
+document.getElementById("pause").onclick=()=>{
+  if(running)paused=!paused;
+};
+document.getElementById("share").onclick=()=>{
+  const text=encodeURIComponent(`I scored ${score} in Raiku Runner! @raikucom`);
+  window.open(`https://twitter.com/intent/tweet?text=${text}`,"_blank");
+};
+// mobile
+document.getElementById("left").onpointerdown=()=>keys["ArrowLeft"]=true;
+document.getElementById("left").onpointerup=()=>keys["ArrowLeft"]=false;
+document.getElementById("right").onpointerdown=()=>keys["ArrowRight"]=true;
+document.getElementById("right").onpointerup=()=>keys["ArrowRight"]=false;
+document.getElementById("jump").onpointerdown=()=>{
+  if(player.onGround){player.vy=-16;player.onGround=false;}
+};
+reset();
+loop();
+</script>
+</body>
+</html>
